@@ -1,0 +1,1116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HydroSentinel — Real-Time Anomaly Detection in Water Pipeline IoT Networks</title>
+<style>
+/* ============================================================
+   HydroSentinel — tidal instrumentation design system
+   ============================================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+
+:root {
+  --bg-deep: #051f26;
+  --panel: #0a2e37;
+  --panel-raised: #0f3c47;
+  --line: rgba(238, 248, 247, 0.08);
+  --line-strong: rgba(238, 248, 247, 0.16);
+  --text-primary: #eef8f7;
+  --text-dim: #9cc4c1;
+  --text-faint: #567b79;
+  --aqua: #2dd4c4;
+  --mint: #4fd68c;
+  --coral: #ff6f5e;
+  --font-display: 'Fraunces', serif;
+  --font-body: 'Inter', sans-serif;
+  --font-mono: 'IBM Plex Mono', monospace;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { scroll-behavior: smooth; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  * { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
+
+body {
+  background: var(--bg-deep);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  line-height: 1.6;
+  background-image:
+    radial-gradient(circle at 18% 22%, rgba(45, 212, 196, 0.07), transparent 42%),
+    radial-gradient(circle at 82% 76%, rgba(79, 214, 140, 0.05), transparent 46%),
+    repeating-radial-gradient(circle at 50% 40%, var(--line) 0, var(--line) 1px, transparent 1px, transparent 52px);
+  background-size: auto, auto, 52px 52px;
+  background-attachment: fixed;
+}
+
+a { color: inherit; text-decoration: none; }
+
+::selection { background: var(--aqua); color: #051f26; }
+
+:focus-visible {
+  outline: 2px solid var(--aqua);
+  outline-offset: 2px;
+}
+
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--aqua);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.9rem;
+}
+
+.eyebrow::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--aqua);
+  border-radius: 50%;
+  display: inline-block;
+}
+
+h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.01em; }
+
+/* ---------------- Layout shell ---------------- */
+
+.shell {
+  display: grid;
+  grid-template-columns: 264px 1fr;
+  min-height: 100vh;
+}
+
+/* ---------------- Sidebar / tree nav ---------------- */
+
+.sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+  padding: 1.6rem 0 2rem;
+}
+
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0 1.4rem 1.4rem;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 0.6rem;
+}
+
+.sidebar-brand .dot {
+  position: relative;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--mint);
+  box-shadow: 0 0 8px var(--mint);
+}
+
+.sidebar-brand .dot::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 1px solid var(--mint);
+  animation: ripple-out 2.6s ease-out infinite;
+}
+
+@keyframes ripple-out {
+  0% { transform: scale(0.7); opacity: 0.8; }
+  100% { transform: scale(3.2); opacity: 0; }
+}
+
+.sidebar-brand strong {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  letter-spacing: -0.01em;
+}
+
+.sidebar-brand span {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  color: var(--text-dim);
+  letter-spacing: 0.06em;
+}
+
+.tree { font-family: var(--font-mono); font-size: 0.82rem; }
+
+.tree ul { list-style: none; }
+
+.tree > ul { padding-left: 0; }
+
+.tree li { position: relative; }
+
+.tree a.node {
+  display: block;
+  padding: 0.5rem 1.4rem 0.5rem 1.5rem;
+  color: var(--text-dim);
+  border-left: 2px solid transparent;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+  white-space: nowrap;
+}
+
+.tree a.node:hover { color: var(--text-primary); background: rgba(238, 248, 247, 0.03); }
+
+.tree a.node.active {
+  color: var(--aqua);
+  border-left-color: var(--aqua);
+  background: rgba(45, 212, 196, 0.10);
+}
+
+.tree .children a.node {
+  padding-left: 2.5rem;
+  font-size: 0.78rem;
+  color: var(--text-faint);
+}
+
+.tree .children a.node::before {
+  content: '├';
+  position: absolute;
+  left: 1.55rem;
+  color: var(--line-strong);
+}
+
+.tree .children li:last-child a.node::before { content: '└'; }
+
+.tree .children a.node:hover,
+.tree .children a.node.active { color: var(--mint); }
+
+.sidebar-status {
+  margin: 1.4rem 1.4rem 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--text-faint);
+  letter-spacing: 0.04em;
+}
+
+.sidebar-status .row { display: flex; justify-content: space-between; padding: 0.2rem 0; }
+.sidebar-status .val { color: var(--mint); }
+
+.menu-toggle {
+  display: none;
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  z-index: 50;
+  background: var(--panel-raised);
+  border: 1px solid var(--line-strong);
+  color: var(--text-primary);
+  width: 42px;
+  height: 42px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  cursor: pointer;
+}
+
+/* ---------------- Main content ---------------- */
+
+main { min-width: 0; }
+
+.section {
+  padding: 5.5rem 5vw;
+  border-bottom: 1px solid var(--line);
+  max-width: 1180px;
+}
+
+.section-tight { padding-top: 3.5rem; padding-bottom: 3.5rem; }
+
+.section h2 {
+  font-size: clamp(1.6rem, 2.6vw, 2.4rem);
+  margin-bottom: 1.4rem;
+}
+
+.section .lede {
+  color: var(--text-dim);
+  font-size: 1.05rem;
+  max-width: 62ch;
+  margin-bottom: 1.5rem;
+}
+
+.section p { color: var(--text-dim); max-width: 68ch; margin-bottom: 1rem; }
+.section p:last-child { margin-bottom: 0; }
+
+/* ---------------- Hero ---------------- */
+
+.hero {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 4rem 5vw;
+  position: relative;
+  overflow: hidden;
+}
+
+.hero-grid {
+  display: grid;
+  grid-template-columns: 1.1fr 0.9fr;
+  gap: 3rem;
+  align-items: center;
+}
+
+.hero h1 {
+  font-size: clamp(2.4rem, 5vw, 4.2rem);
+  line-height: 1.04;
+  margin-bottom: 1.3rem;
+}
+
+.hero h1 .accent { color: var(--aqua); }
+
+.hero .lede { font-size: 1.15rem; margin-bottom: 2rem; }
+
+.hero-actions { display: flex; gap: 0.9rem; flex-wrap: wrap; }
+
+.btn {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  letter-spacing: 0.03em;
+  padding: 0.85rem 1.4rem;
+  border-radius: 4px;
+  border: 1px solid var(--line-strong);
+  cursor: pointer;
+  transition: transform 0.15s, border-color 0.15s, background 0.15s;
+  background: transparent;
+  color: var(--text-primary);
+}
+
+.btn:hover { border-color: var(--aqua); transform: translateY(-1px); }
+
+.btn-primary { background: var(--aqua); color: #051f26; border-color: var(--aqua); font-weight: 600; }
+.btn-primary:hover { background: #5be6d8; }
+
+.scope-panel {
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  padding: 1.2rem;
+}
+
+.scope-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--text-dim);
+  margin-bottom: 0.8rem;
+  letter-spacing: 0.05em;
+}
+
+.scope-header .live { display: flex; align-items: center; gap: 0.4rem; color: var(--mint); }
+.scope-header .live::before {
+  content: '';
+  position: relative;
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--mint); box-shadow: 0 0 6px var(--mint);
+}
+.scope-header .live { position: relative; }
+.scope-header .live::after {
+  content: '';
+  position: absolute;
+  left: 0; top: 50%;
+  width: 6px; height: 6px;
+  margin-top: -3px;
+  border-radius: 50%;
+  border: 1px solid var(--mint);
+  animation: ripple-out 2.6s ease-out infinite;
+}
+
+canvas#scope { width: 100%; height: 180px; display: block; border-radius: 4px; }
+
+.scope-readout {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.6rem;
+  margin-top: 1rem;
+  font-family: var(--font-mono);
+}
+
+.scope-readout div { background: var(--panel-raised); border: 1px solid var(--line); border-radius: 4px; padding: 0.6rem 0.7rem; }
+.scope-readout .label { font-size: 0.62rem; color: var(--text-faint); letter-spacing: 0.05em; text-transform: uppercase; }
+.scope-readout .value { font-size: 1.1rem; color: var(--text-primary); margin-top: 0.15rem; }
+.scope-readout .value.warn { color: var(--aqua); }
+.scope-readout .value.ok { color: var(--mint); }
+
+/* ---------------- Tech grid ---------------- */
+
+.tech-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 1px;
+  background: var(--line);
+  border: 1px solid var(--line);
+  margin-top: 1rem;
+}
+
+.tech-card {
+  background: var(--panel);
+  padding: 1.5rem;
+  transition: background 0.15s;
+}
+
+.tech-card:hover { background: var(--panel-raised); }
+
+.tech-card .tag {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  color: var(--text-faint);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  display: block;
+  margin-bottom: 0.5rem;
+}
+
+.tech-card h3 { font-size: 1.05rem; margin-bottom: 0.5rem; }
+.tech-card p { font-size: 0.88rem; color: var(--text-dim); margin: 0; }
+
+/* ---------------- Architecture diagram ---------------- */
+
+.arch-flow {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  overflow-x: auto;
+  padding: 1.5rem 0;
+  margin-top: 1rem;
+}
+
+.arch-node {
+  flex: 0 0 auto;
+  min-width: 148px;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  padding: 1rem;
+  text-align: center;
+  position: relative;
+}
+
+.arch-node .k { font-family: var(--font-mono); font-size: 0.6rem; color: var(--aqua); letter-spacing: 0.08em; display: block; margin-bottom: 0.4rem; }
+.arch-node strong { display: block; font-size: 0.92rem; }
+.arch-node small { display: block; color: var(--text-faint); font-size: 0.72rem; margin-top: 0.3rem; }
+
+.arch-arrow {
+  flex: 0 0 auto;
+  width: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+}
+
+/* ---------------- Working model / live panel ---------------- */
+
+.live-panel {
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  padding: 1.6rem;
+  margin-top: 1.5rem;
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 1.6rem;
+}
+
+.live-chart-wrap canvas { width: 100%; height: 160px; }
+
+.live-stats { font-family: var(--font-mono); font-size: 0.85rem; }
+.live-stats .stat-row {
+  display: flex; justify-content: space-between;
+  padding: 0.55rem 0; border-bottom: 1px dashed var(--line);
+}
+.live-stats .stat-row:last-child { border-bottom: none; }
+.live-stats .stat-label { color: var(--text-dim); }
+.live-stats .stat-val { color: var(--text-primary); }
+.live-stats .badge { padding: 0.15rem 0.5rem; border-radius: 3px; font-size: 0.72rem; }
+.badge.ok { background: rgba(79,214,140,0.16); color: var(--mint); }
+.badge.warn { background: rgba(45,212,196,0.16); color: var(--aqua); }
+.badge.err { background: rgba(255,111,94,0.16); color: var(--coral); }
+
+/* ---------------- Outcomes list ---------------- */
+
+.outcomes {
+  list-style: none;
+  margin-top: 1rem;
+  display: grid;
+  gap: 0.9rem;
+}
+
+.outcomes li {
+  display: flex;
+  gap: 0.9rem;
+  padding: 1rem 1.2rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--text-dim);
+}
+
+.outcomes li .idx { font-family: var(--font-mono); color: var(--mint); flex-shrink: 0; }
+
+/* ---------------- References ---------------- */
+
+.ref-list { list-style: none; margin-top: 1rem; }
+.ref-list li {
+  padding: 0.9rem 0;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  color: var(--text-dim);
+  display: flex;
+  gap: 1rem;
+}
+.ref-list li span.n { color: var(--text-faint); }
+
+/* ---------------- Demo video ---------------- */
+
+.video-frame {
+  margin-top: 1rem;
+  aspect-ratio: 16/9;
+  background: var(--panel);
+  border: 1px dashed var(--line-strong);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 0.8rem;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  text-align: center;
+  padding: 2rem;
+}
+
+.play-btn {
+  width: 56px; height: 56px; border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--aqua); font-size: 1.2rem;
+}
+
+/* ---------------- Future scope ---------------- */
+
+.future-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.future-card {
+  padding: 1.3rem;
+  border-left: 2px solid var(--mint);
+  background: var(--panel);
+}
+.future-card h3 { font-size: 0.98rem; margin-bottom: 0.4rem; }
+.future-card p { margin: 0; font-size: 0.85rem; }
+
+/* ---------------- Team ---------------- */
+
+.team-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.team-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 1.2rem;
+}
+
+.team-card .avatar {
+  width: 42px; height: 42px; border-radius: 50%;
+  background: var(--panel-raised);
+  border: 1px solid var(--line-strong);
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-mono); color: var(--aqua);
+  margin-bottom: 0.8rem;
+}
+
+.team-card strong { display: block; }
+.team-card span { display: block; color: var(--text-dim); font-size: 0.82rem; margin-top: 0.15rem; }
+
+/* ---------------- Footer ---------------- */
+
+footer {
+  padding: 2.5rem 5vw;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--text-faint);
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* ---------------- Responsive ---------------- */
+
+@media (max-width: 900px) {
+  .hero-grid { grid-template-columns: 1fr; }
+  .live-panel { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 760px) {
+  .shell { grid-template-columns: 1fr; }
+  .menu-toggle { display: block; }
+  .sidebar {
+    position: fixed;
+    left: 0; top: 0;
+    width: 260px;
+    transform: translateX(-100%);
+    transition: transform 0.25s ease;
+    z-index: 40;
+    box-shadow: 20px 0 40px rgba(0,0,0,0.4);
+  }
+  .sidebar.open { transform: translateX(0); }
+  .section { padding: 3.5rem 6vw; }
+}
+
+</style>
+</head>
+<body>
+
+<button class="menu-toggle" id="menuToggle" aria-label="Toggle navigation">☰</button>
+
+<div class="shell">
+
+  <!-- ============ SIDEBAR TREE NAV (mirrors the deck's slide order) ============ -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+      <span class="dot"></span>
+      <div>
+        <strong>HydroSentinel</strong>
+        <span>SIH 2026 · smart automation &amp; iot</span>
+      </div>
+    </div>
+
+    <nav class="tree">
+      <ul>
+        <li><a href="#home" class="node">Home</a></li>
+        <li>
+          <a href="#idea" class="node">Problem &amp; Idea</a>
+          <ul class="children">
+            <li><a href="#problem" class="node">Problem Statement</a></li>
+            <li><a href="#solution" class="node">Proposed Solution</a></li>
+            <li><a href="#innovation" class="node">Innovation &amp; Uniqueness</a></li>
+          </ul>
+        </li>
+        <li>
+          <a href="#tech" class="node">Technical Approach</a>
+          <ul class="children">
+            <li><a href="#hardware" class="node">Hardware</a></li>
+            <li><a href="#software" class="node">Software</a></li>
+            <li><a href="#architecture" class="node">System Architecture</a></li>
+          </ul>
+        </li>
+        <li><a href="#monitor" class="node">Live Pipeline Monitor</a></li>
+        <li><a href="#feasibility" class="node">Feasibility &amp; Viability</a></li>
+        <li>
+          <a href="#impact" class="node">Impact &amp; Benefits</a>
+          <ul class="children">
+            <li><a href="#applications" class="node">Applications</a></li>
+          </ul>
+        </li>
+        <li><a href="#references" class="node">Research &amp; References</a></li>
+        <li><a href="#outcome" class="node">Expected Outcome</a></li>
+        <li><a href="#team" class="node">Team Details</a></li>
+      </ul>
+    </nav>
+
+    <div class="sidebar-status">
+      <div class="row"><span>network</span><span class="val">mqtt live</span></div>
+      <div class="row"><span>model</span><span class="val">tflite edge</span></div>
+      <div class="row"><span>uptime</span><span class="val" id="uptimeVal">—</span></div>
+    </div>
+  </aside>
+
+  <!-- ============ MAIN CONTENT ============ -->
+  <main>
+
+    <!-- HOME / HERO -->
+    <section class="hero" id="home">
+      <div class="hero-grid">
+        <div>
+          <div class="eyebrow">Smart India Hackathon 2026 · Theme: Smart Automation &amp; IoT</div>
+          <h1>Find the leak<br>before the<span class="accent"> street</span><br>floods.</h1>
+          <p class="lede">A real-time anomaly detection system for large-scale water pipeline IoT networks. Edge AI reads pressure, flow, and acoustic sensors along the pipe, flags a leak within seconds, and pinpoints its exact location for the maintenance team — no waiting for a manual inspection.</p>
+          <div class="hero-actions">
+            <a href="#problem" class="btn btn-primary">See the problem</a>
+            <a href="#architecture" class="btn">View architecture</a>
+          </div>
+        </div>
+
+        <div class="scope-panel">
+          <div class="scope-header">
+            <span>PIPELINE · PRESSURE &amp; FLOW</span>
+            <span class="live">live signal</span>
+          </div>
+          <canvas id="scope" width="480" height="180"></canvas>
+          <div class="scope-readout">
+            <div>
+              <div class="label">Pressure</div>
+              <div class="value" id="rmsVal">4.2 bar</div>
+            </div>
+            <div>
+              <div class="label">Flow Rate</div>
+              <div class="value" id="freqVal">38 L/min</div>
+            </div>
+            <div>
+              <div class="label">Status</div>
+              <div class="value ok" id="statusVal">Nominal</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PROBLEM STATEMENT -->
+    <section class="section" id="idea">
+      <div class="eyebrow">Slide 01 · Title</div>
+      <h2>Problem statement</h2>
+      <p class="lede">Real-Time Anomaly Detection in Large-Scale Water Pipeline IoT Networks</p>
+      <div class="tech-grid" style="margin-top:1.5rem;">
+        <div class="tech-card"><span class="tag">Problem Statement ID</span><h3>XXXXX</h3></div>
+        <div class="tech-card"><span class="tag">Theme</span><h3>Smart Automation &amp; IoT</h3></div>
+        <div class="tech-card"><span class="tag">PS Category</span><h3>Software + Hardware</h3></div>
+        <div class="tech-card"><span class="tag">Team ID</span><h3>XXXXX</h3></div>
+        <div class="tech-card"><span class="tag">Team Name</span><h3>XXXXXXXX</h3></div>
+      </div>
+      <p style="margin-top:1rem;">Placeholders (Problem Statement ID, Team ID, Team Name) are exactly as they appeared in the deck — fill these in with your real SIH registration details.</p>
+    </section>
+
+    <section class="section section-tight" id="problem">
+      <div class="eyebrow">02 · Problem</div>
+      <h2>Where the water is going</h2>
+      <ul class="outcomes">
+        <li><span class="idx">01</span>India loses 30–50% of piped water to leaks before it ever reaches the consumer.</li>
+        <li><span class="idx">02</span>Most leaks remain undetected for hours or even days.</li>
+        <li><span class="idx">03</span>Municipalities still rely on manual inspections to find them.</li>
+        <li><span class="idx">04</span>Repairs usually only start after serious damage has already occurred.</li>
+      </ul>
+    </section>
+
+    <section class="section section-tight" id="solution">
+      <div class="eyebrow">02 · Proposed Solution</div>
+      <h2>How HydroSentinel responds</h2>
+      <ul class="outcomes">
+        <li><span class="idx">01</span>Smart sensors installed along the pipeline; edge AI continuously monitors pressure and water flow.</li>
+        <li><span class="idx">02</span>The moment a leak is detected, the system instantly sends its exact location to the maintenance team.</li>
+        <li><span class="idx">03</span>The leak gets repaired quickly — cutting water wastage and maintenance costs.</li>
+      </ul>
+    </section>
+
+    <section class="section section-tight" id="innovation">
+      <div class="eyebrow">02 · Innovation &amp; Uniqueness</div>
+      <h2>What makes it different</h2>
+      <ul class="outcomes">
+        <li><span class="idx">→</span>Detects water leaks quickly, at the edge — not on a monthly inspection cycle.</li>
+        <li><span class="idx">→</span>Sends the exact leak location, not just a district-level alert.</li>
+        <li><span class="idx">→</span>Gives an alert immediately, in near real time.</li>
+        <li><span class="idx">→</span>Works without internet — edge inference keeps running through connectivity drops.</li>
+        <li><span class="idx">→</span>Saves water and time for both utilities and the communities they serve.</li>
+      </ul>
+    </section>
+
+    <!-- TECHNICAL APPROACH -->
+    <section class="section" id="tech">
+      <div class="eyebrow">Slide 03 · Technical Approach</div>
+      <h2>Hardware &amp; software stack</h2>
+      <p class="lede">Sensing happens at the pipe; inference happens at the edge; control and visibility happen in the cloud and on the technician's phone.</p>
+
+      <h3 id="hardware" style="margin-top:1rem; font-size:1.1rem; color:var(--text-primary);">Hardware</h3>
+      <div class="tech-grid">
+        <div class="tech-card"><span class="tag">Compute</span><h3>ESP32</h3><p>Reads sensor data and handles MQTT communication at each pipeline node.</p></div>
+        <div class="tech-card"><span class="tag">Compute</span><h3>Jetson Nano</h3><p>Runs the heavier edge-AI inference for anomaly classification.</p></div>
+        <div class="tech-card"><span class="tag">Sensing</span><h3>Pressure Sensor</h3><p>Tracks in-pipe pressure — a sudden drop is a primary leak signal.</p></div>
+        <div class="tech-card"><span class="tag">Sensing</span><h3>Flow Sensor</h3><p>Measures water flow rate to catch abnormal consumption patterns.</p></div>
+        <div class="tech-card"><span class="tag">Sensing</span><h3>Acoustic Sensor</h3><p>Picks up the distinct sound signature of water escaping a pipe.</p></div>
+        <div class="tech-card"><span class="tag">Sensing</span><h3>Water Quality Sensor</h3><p>Flags contamination that can accompany a pipeline breach.</p></div>
+      </div>
+
+      <h3 id="software" style="margin-top:2.2rem; font-size:1.1rem; color:var(--text-primary);">Software</h3>
+      <div class="tech-grid">
+        <div class="tech-card"><span class="tag">Messaging</span><h3>MQTT</h3><p>Publish/subscribe transport carrying sensor data off the pipeline network.</p></div>
+        <div class="tech-card"><span class="tag">Orchestration</span><h3>Node-RED</h3><p>Routes and buffers incoming sensor streams before inference.</p></div>
+        <div class="tech-card"><span class="tag">Edge AI</span><h3>TensorFlow Lite</h3><p>Classifies each window of sensor data as normal or anomalous, at the edge.</p></div>
+        <div class="tech-card"><span class="tag">Backend</span><h3>Flask</h3><p>Serves the inference API and writes results through to Firebase.</p></div>
+        <div class="tech-card"><span class="tag">Cloud</span><h3>Firebase</h3><p>Stores readings and alert history, and syncs them to the dashboard in real time.</p></div>
+        <div class="tech-card"><span class="tag">Client</span><h3>Flutter</h3><p>Cross-platform dashboard app for utility staff, on web and mobile.</p></div>
+      </div>
+    </section>
+
+    <section class="section" id="architecture">
+      <div class="eyebrow">03 · System Architecture</div>
+      <h2>From sensor to smart valve</h2>
+      <p class="lede">Pressure, flow, and acoustic sensors feed the ESP32, which publishes to MQTT; Node-RED and TensorFlow Lite turn that stream into a leak/no-leak decision that reaches both a technician's dashboard and the valve itself.</p>
+
+      <div class="arch-flow">
+        <div class="arch-node"><span class="k">01</span><strong>Pressure / Flow / Acoustic Sensors</strong><small>on-pipe sensing</small></div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-node"><span class="k">02</span><strong>ESP32</strong><small>edge node</small></div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-node"><span class="k">03</span><strong>MQTT</strong><small>pub/sub transport</small></div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-node"><span class="k">04</span><strong>Node-RED</strong><small>routing / buffering</small></div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-node"><span class="k">05</span><strong>TensorFlow Lite</strong><small>anomaly detection</small></div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-node"><span class="k">06</span><strong>Flask API</strong><small>backend service</small></div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-node"><span class="k">07</span><strong>Firebase Dashboard</strong><small>web / app</small></div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-node"><span class="k">08</span><strong>Smart Valve Control</strong><small>automatic shutoff</small></div>
+      </div>
+    </section>
+
+    <!-- LIVE MONITOR (calls the real Flask backend) -->
+    <section class="section" id="monitor">
+      <div class="eyebrow">Working Demo</div>
+      <h2>Live pipeline monitor</h2>
+      <p class="lede">This panel simulates what a real ESP32 → MQTT → Node-RED → TensorFlow Lite pipeline would report, entirely in your browser — refreshed every few seconds, nothing to install. A matching Flask backend (<code>app.py</code>) is included in this delivery for when real sensor data is ready to plug in.</p>
+
+      <div class="live-panel">
+        <div class="live-chart-wrap">
+          <canvas id="historyChart" width="500" height="160"></canvas>
+        </div>
+        <div class="live-stats" id="liveStats">
+          <div class="stat-row"><span class="stat-label">Node ID</span><span class="stat-val" id="statMachine">—</span></div>
+          <div class="stat-row"><span class="stat-label">Pressure</span><span class="stat-val" id="statTemp">—</span></div>
+          <div class="stat-row"><span class="stat-label">Flow Rate</span><span class="stat-val" id="statRms">—</span></div>
+          <div class="stat-row"><span class="stat-label">Prediction</span><span class="stat-val" id="statPred">—</span></div>
+          <div class="stat-row"><span class="stat-label">Confidence</span><span class="stat-val" id="statConf">—</span></div>
+          <div class="stat-row"><span class="stat-label">Last updated</span><span class="stat-val" id="statTime">—</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FEASIBILITY & VIABILITY -->
+    <section class="section" id="feasibility">
+      <div class="eyebrow">Slide 04 · Feasibility &amp; Viability</div>
+      <h2>Feasibility, challenges, and our strategy</h2>
+      <div class="tech-grid">
+        <div class="tech-card">
+          <span class="tag">Feasibility</span>
+          <h3>Why it's buildable</h3>
+          <p>Low-cost IoT hardware · scalable deployment · real-time monitoring · easy integration with existing pipelines.</p>
+        </div>
+        <div class="tech-card">
+          <span class="tag">Challenges</span>
+          <h3>What's hard about it</h3>
+          <p>Sensor calibration · steady power supply · remote connectivity where offline support is needed.</p>
+        </div>
+        <div class="tech-card">
+          <span class="tag">Our Strategy</span>
+          <h3>How we address it</h3>
+          <p>Solar backup power · LoRa communication for remote nodes · edge processing so the system keeps working offline.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- IMPACT & BENEFITS -->
+    <section class="section" id="impact">
+      <div class="eyebrow">Slide 05 · Impact &amp; Benefits</div>
+      <h2>Potential impact on the target audience</h2>
+      <ul class="outcomes">
+        <li><span class="idx">→</span>Real-time anomaly detection in water pipeline networks.</li>
+        <li><span class="idx">→</span>Reduced water loss through early leak identification.</li>
+        <li><span class="idx">→</span>Predictive maintenance for pipeline infrastructure.</li>
+        <li><span class="idx">→</span>Low operational cost thanks to edge-based processing.</li>
+        <li><span class="idx">→</span>Instant alerts for quick response and repair.</li>
+        <li><span class="idx">→</span>Automatic valve control to prevent major failures.</li>
+      </ul>
+
+      <h3 style="margin-top:2.4rem; font-size:1.1rem; color:var(--text-primary);">Benefits of the solution</h3>
+      <div class="tech-grid">
+        <div class="tech-card">
+          <span class="tag">Social</span>
+          <h3>Community benefits</h3>
+          <p>Reliable water supply · improved public service quality · faster response to pipeline issues.</p>
+        </div>
+        <div class="tech-card">
+          <span class="tag">Economic</span>
+          <h3>Cost benefits</h3>
+          <p>Reduced maintenance and repair costs · lower water wastage and revenue loss · increased operational efficiency.</p>
+        </div>
+        <div class="tech-card">
+          <span class="tag">Environmental</span>
+          <h3>Sustainability benefits</h3>
+          <p>Conservation of water resources · reduced leakage and wastage · sustainable water management.</p>
+        </div>
+      </div>
+
+      <h3 id="applications" style="margin-top:2.4rem; font-size:1.1rem; color:var(--text-primary);">Applications</h3>
+      <div class="tech-grid">
+        <div class="tech-card"><h3>Smart Cities</h3></div>
+        <div class="tech-card"><h3>Municipal Water Supply</h3></div>
+        <div class="tech-card"><h3>Industrial Pipelines</h3></div>
+        <div class="tech-card"><h3>Agriculture</h3></div>
+      </div>
+    </section>
+
+    <!-- RESEARCH & REFERENCES -->
+    <section class="section" id="references">
+      <div class="eyebrow">Slide 06 · Research &amp; References</div>
+      <h2>References</h2>
+      <ul class="ref-list">
+        <li><span class="n">[1]</span> TensorFlow Lite Documentation</li>
+        <li><span class="n">[2]</span> MQTT.org</li>
+        <li><span class="n">[3]</span> Node-RED Documentation</li>
+        <li><span class="n">[4]</span> Flask Documentation</li>
+        <li><span class="n">[5]</span> ESP32 Documentation</li>
+      </ul>
+    </section>
+
+    <!-- EXPECTED OUTCOME -->
+    <section class="section section-tight" id="outcome">
+      <div class="eyebrow">06 · Expected Outcome</div>
+      <h2>What this system delivers</h2>
+      <p class="lede">An intelligent Edge AI system that detects water pipeline anomalies in real time, reduces water loss, and improves the reliability of large-scale water distribution networks.</p>
+    </section>
+
+    <!-- TEAM DETAILS -->
+    <section class="section" id="team">
+      <div class="eyebrow">Slide 01 · Team</div>
+      <h2>Team details</h2>
+      <div class="tech-grid">
+        <div class="tech-card"><span class="tag">Team Name</span><h3>XXXXXXXX</h3></div>
+        <div class="tech-card"><span class="tag">Team ID</span><h3>XXXXX</h3></div>
+        <div class="tech-card"><span class="tag">Problem Statement ID</span><h3>XXXXX</h3></div>
+      </div>
+      <p style="margin-top:1rem;">Team member names and roles weren't listed in the deck — add them here once finalized.</p>
+    </section>
+
+    <footer>
+      <span>HydroSentinel — SIH 2026 · Real-Time Anomaly Detection in Large-Scale Water Pipeline IoT Networks</span>
+      <span id="clockVal">—</span>
+    </footer>
+
+  </main>
+</div>
+
+<script>
+// ============================================================
+// PulseGuard front-end behavior
+// ============================================================
+
+/* ---------- Mobile sidebar toggle ---------- */
+const sidebar = document.getElementById('sidebar');
+const menuToggle = document.getElementById('menuToggle');
+menuToggle?.addEventListener('click', () => sidebar.classList.toggle('open'));
+document.querySelectorAll('.tree a.node').forEach(a => {
+  a.addEventListener('click', () => sidebar.classList.remove('open'));
+});
+
+/* ---------- Scroll-spy for tree nav ---------- */
+const navLinks = Array.from(document.querySelectorAll('.tree a.node'));
+const sections = navLinks
+  .map(a => document.querySelector(a.getAttribute('href')))
+  .filter(Boolean);
+
+function updateActiveNav() {
+  let currentId = sections[0]?.id;
+  const scrollPos = window.scrollY + 120;
+  for (const sec of sections) {
+    if (sec.offsetTop <= scrollPos) currentId = sec.id;
+  }
+  navLinks.forEach(a => {
+    a.classList.toggle('active', a.getAttribute('href') === '#' + currentId);
+  });
+}
+window.addEventListener('scroll', updateActiveNav, { passive: true });
+updateActiveNav();
+
+/* ---------- Clock / uptime ---------- */
+const startTime = Date.now();
+function tickClock() {
+  const now = new Date();
+  document.getElementById('clockVal').textContent = now.toLocaleTimeString();
+  const secs = Math.floor((Date.now() - startTime) / 1000);
+  const m = String(Math.floor(secs / 60)).padStart(2, '0');
+  const s = String(secs % 60).padStart(2, '0');
+  const uptimeEl = document.getElementById('uptimeVal');
+  if (uptimeEl) uptimeEl.textContent = `${m}:${s}`;
+}
+setInterval(tickClock, 1000);
+tickClock();
+
+/* ---------- Hero oscilloscope canvas ---------- */
+const scopeCanvas = document.getElementById('scope');
+const scopeCtx = scopeCanvas?.getContext('2d');
+let scopeT = 0;
+let anomalyPhase = 0; // 0 = healthy, ramps up occasionally to simulate a fault event
+
+function drawScope() {
+  if (!scopeCtx) return;
+  const w = scopeCanvas.width, h = scopeCanvas.height;
+  scopeCtx.clearRect(0, 0, w, h);
+
+  // grid
+  scopeCtx.strokeStyle = 'rgba(238,248,247,0.06)';
+  scopeCtx.lineWidth = 1;
+  for (let x = 0; x < w; x += 24) {
+    scopeCtx.beginPath(); scopeCtx.moveTo(x, 0); scopeCtx.lineTo(x, h); scopeCtx.stroke();
+  }
+  for (let y = 0; y < h; y += 24) {
+    scopeCtx.beginPath(); scopeCtx.moveTo(0, y); scopeCtx.lineTo(w, y); scopeCtx.stroke();
+  }
+
+  // occasionally trigger a brief "anomaly" burst, then decay back to healthy
+  if (Math.random() < 0.003) anomalyPhase = 1;
+  anomalyPhase = Math.max(0, anomalyPhase - 0.004);
+
+  const mid = h / 2;
+  scopeCtx.beginPath();
+  scopeCtx.strokeStyle = anomalyPhase > 0.15 ? '#2dd4c4' : '#4fd68c';
+  scopeCtx.lineWidth = 2;
+  for (let x = 0; x <= w; x++) {
+    const t = (x + scopeT) * 0.06;
+    const base = Math.sin(t) * 18 + Math.sin(t * 2.3) * 6;
+    const noise = (Math.random() - 0.5) * (4 + anomalyPhase * 40);
+    const y = mid - base - noise;
+    if (x === 0) scopeCtx.moveTo(x, y); else scopeCtx.lineTo(x, y);
+  }
+  scopeCtx.stroke();
+
+  scopeT += 4;
+
+  // readouts — pressure drops and flow spikes as a leak develops
+  const pressure = 4.2 - anomalyPhase * 2.6;
+  const flow = 38 + anomalyPhase * 55;
+  document.getElementById('rmsVal').textContent = pressure.toFixed(1) + ' bar';
+  document.getElementById('freqVal').textContent = Math.round(flow) + ' L/min';
+  const statusEl = document.getElementById('statusVal');
+  if (anomalyPhase > 0.15) {
+    statusEl.textContent = 'Leak Detected';
+    statusEl.className = 'value warn';
+  } else {
+    statusEl.textContent = 'Nominal';
+    statusEl.className = 'value ok';
+  }
+
+  requestAnimationFrame(drawScope);
+}
+if (scopeCtx) requestAnimationFrame(drawScope);
+
+/* ---------- Working Model: live backend data ---------- */
+const historyCanvas = document.getElementById('historyChart');
+const historyCtx = historyCanvas?.getContext('2d');
+
+function drawHistoryChart(values) {
+  if (!historyCtx || !values || values.length === 0) return;
+  const w = historyCanvas.width, h = historyCanvas.height;
+  historyCtx.clearRect(0, 0, w, h);
+
+  const max = Math.max(...values, 0.01);
+  const min = Math.min(...values, 0);
+  const range = (max - min) || 1;
+  const step = w / (values.length - 1 || 1);
+
+  // baseline grid
+  historyCtx.strokeStyle = 'rgba(238,248,247,0.08)';
+  for (let y = 0; y < h; y += 32) {
+    historyCtx.beginPath(); historyCtx.moveTo(0, y); historyCtx.lineTo(w, y); historyCtx.stroke();
+  }
+
+  historyCtx.beginPath();
+  historyCtx.strokeStyle = '#2dd4c4';
+  historyCtx.lineWidth = 2;
+  values.forEach((v, i) => {
+    const x = i * step;
+    const y = h - ((v - min) / range) * (h - 20) - 10;
+    if (i === 0) historyCtx.moveTo(x, y); else historyCtx.lineTo(x, y);
+  });
+  historyCtx.stroke();
+
+  // fill under curve
+  historyCtx.lineTo(w, h);
+  historyCtx.lineTo(0, h);
+  historyCtx.closePath();
+  historyCtx.fillStyle = 'rgba(45,212,196,0.08)';
+  historyCtx.fill();
+}
+
+/* ---------- Standalone client-side simulator ----------
+   No backend needed: this reproduces what a real ESP32 -> MQTT ->
+   Node-RED -> TensorFlow Lite pipeline would report, entirely in the
+   browser. Swap this for real fetch('/api/status') calls once you
+   have the Flask backend (see app.py in this same delivery) running. */
+const NODE_IDS = ['NODE-A1', 'NODE-B4', 'NODE-C2'];
+const flowHistory = [];
+
+function simulateReading() {
+  const roll = Math.random();
+  let prediction, pressure, flow, confidence;
+  if (roll < 0.72) {
+    prediction = 'healthy';
+    pressure = 3.8 + Math.random() * 0.8;
+    flow = 30 + Math.random() * 15;
+    confidence = 0.88 + Math.random() * 0.11;
+  } else if (roll < 0.92) {
+    prediction = 'warning';
+    pressure = 2.8 + Math.random() * 0.9;
+    flow = 46 + Math.random() * 19;
+    confidence = 0.6 + Math.random() * 0.25;
+  } else {
+    prediction = 'leak_detected';
+    pressure = 1.2 + Math.random() * 1.3;
+    flow = 66 + Math.random() * 44;
+    confidence = 0.75 + Math.random() * 0.22;
+  }
+  return {
+    node_id: NODE_IDS[Math.floor(Math.random() * NODE_IDS.length)],
+    pressure_bar: pressure,
+    flow_lpm: flow,
+    prediction,
+    confidence,
+    timestamp: new Date(),
+  };
+}
+
+function updateStatus() {
+  const data = simulateReading();
+  flowHistory.push(data.flow_lpm);
+  if (flowHistory.length > 30) flowHistory.shift();
+
+  document.getElementById('statMachine').textContent = data.node_id;
+  document.getElementById('statTemp').textContent = data.pressure_bar.toFixed(2) + ' bar';
+  document.getElementById('statRms').textContent = data.flow_lpm.toFixed(1) + ' L/min';
+  document.getElementById('statConf').textContent = (data.confidence * 100).toFixed(1) + '%';
+  document.getElementById('statTime').textContent = data.timestamp.toLocaleTimeString();
+
+  const predEl = document.getElementById('statPred');
+  predEl.textContent = data.prediction;
+  predEl.className = 'stat-val badge ' + (data.prediction === 'healthy' ? 'ok' : (data.prediction === 'warning' ? 'warn' : 'err'));
+
+  drawHistoryChart(flowHistory);
+}
+
+for (let i = 0; i < 12; i++) { flowHistory.push(simulateReading().flow_lpm); }
+updateStatus();
+setInterval(updateStatus, 4000);
+
+</script>
+</body>
+</html>
